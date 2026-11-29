@@ -83,8 +83,8 @@
   <div class="dropdown tab" id="descargasDropdown">
     <a href="#" class="tab dropdown-button" onclick="toggleDropdown(event, 'descargasDropdown')">Descargas</a>
     <div class="dropdown-content">
-      <a href="https://ferredistribucionesalumas.com/sistema-contable/INSTALAR_SISTEMA_CONTABLE.bat">Instalar Sistema Contable</a>
-      <a href="https://ferredistribucionesalumas.com/sistema-contable/ACTUALIZAR_SISTEMA_CONTABLE.bat">Actualizar Sistema Contable</a>
+      <a href="#" onclick="accederDescarga(event, 'https://ferredistribucionesalumas.com/sistema-contable/INSTALAR_SISTEMA_CONTABLE.bat')">Instalar Sistema Contable</a>
+      <a href="#" onclick="accederDescarga(event, 'https://ferredistribucionesalumas.com/sistema-contable/ACTUALIZAR_SISTEMA_CONTABLE.bat')">Actualizar Sistema Contable</a>
     </div>
   </div>
 </nav>
@@ -141,6 +141,34 @@ window.addEventListener('resize', updateNavButtonsVisibility);
       if (!d.contains(e.target)) d.classList.remove('open');
     });
   });
+
+  // === Bloqueo por contraseña para las descargas del Sistema Contable ===
+  const CLAVE_DESCARGAS_HASH = "c9bc69271f1352c294720cb394266c471008ff668b8d74f2af2658a5dec13f52";
+  let descargasDesbloqueadas = false;
+
+  async function hashTexto(texto) {
+    const datos = new TextEncoder().encode(texto);
+    const buffer = await crypto.subtle.digest('SHA-256', datos);
+    return Array.from(new Uint8Array(buffer)).map(function (b) {
+      return b.toString(16).padStart(2, '0');
+    }).join('');
+  }
+
+  async function accederDescarga(event, url) {
+    event.preventDefault();
+    if (!descargasDesbloqueadas) {
+      const clave = window.prompt('Ingresa la contraseña para descargar o actualizar el Sistema Contable:');
+      if (clave === null) return;
+      const hash = await hashTexto(clave);
+      if (hash !== CLAVE_DESCARGAS_HASH) {
+        window.alert('Contraseña incorrecta.');
+        return;
+      }
+      descargasDesbloqueadas = true;
+    }
+    window.location.href = url;
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     // Variables
     const slides = document.querySelectorAll('.slide');
