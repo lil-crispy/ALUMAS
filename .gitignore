@@ -37,6 +37,7 @@ credentials*
 # Datos operativos que no deben versionarse
 lista de usuarios.json
 contactos.json
+contactos.txt
 .logs/
 
 # Datos internos de runtime de n8n

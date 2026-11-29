@@ -113,6 +113,20 @@ async function ensureSchema() {
       INDEX idx_ventas_payment_details_venta_id (venta_id)
     ) ENGINE=InnoDB;
   `
+  const createCarteraFacturasCredito = `
+    CREATE TABLE IF NOT EXISTS cartera_facturas_credito (
+      id BIGINT AUTO_INCREMENT PRIMARY KEY,
+      id_consecutivo BIGINT NOT NULL,
+      punto_venta VARCHAR(50) NULL,
+      fecha DATETIME NULL,
+      cliente_nombre VARCHAR(255) NULL,
+      total DECIMAL(14,2) NOT NULL DEFAULT 0,
+      payload JSON NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_cartera_facturas_credito_id_consecutivo (id_consecutivo)
+    ) ENGINE=InnoDB;
+  `
   const createFactusDocumentos = `
     CREATE TABLE IF NOT EXISTS factus_documentos (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -246,6 +260,7 @@ async function ensureSchema() {
   await pool.query(createCajaEgresos)
   await pool.query(createVentasDetalle)
   await pool.query(createVentasPaymentDetails)
+  await pool.query(createCarteraFacturasCredito)
   await pool.query(createFactusDocumentos)
   await pool.query(createMercadoLibreCuentas)
   await pool.query(createMercadoLibreOauthStates)
@@ -5688,6 +5703,144 @@ function normalizeConsecutivoValue(value) {
   return Math.trunc(numero)
 }
 
+function esVentaCredito(tipoPago) {
+  return String(tipoPago || '').trim().toUpperCase() === 'CREDITO'
+}
+
+async function obtenerFechaVentaParaSnapshot(conn, ventaId, body) {
+  const fechaBody = normalizeVentaDate(body?.fecha)
+  if (fechaBody) return fechaBody
+  const [[row]] = await conn.query(
+    'SELECT fecha FROM ventas WHERE id_consecutivo = ? LIMIT 1',
+    [Number(ventaId)]
+  )
+  return row?.fecha || new Date()
+}
+
+function buildCarteraCreditoItems(items) {
+  return (Array.isArray(items) ? items : []).map((rawItem) => {
+    const item = rawItem || {}
+    const cantidad = normalizeVentaNumeric(item.cantidad, 0)
+    const valorUnitario = normalizeVentaNumeric(item.valor_unitario ?? item.precio_unitario, 0)
+    return {
+      id_producto: item.id_producto ?? item.producto_id ?? null,
+      descripcion: String(item.descripcion || ''),
+      cantidad,
+      valor_unitario: valorUnitario,
+      valor_total: normalizeVentaNumeric(item.valor_total ?? item.subtotal, cantidad * valorUnitario)
+    }
+  })
+}
+
+async function persistVentaCreditoCartera(conn, contexto) {
+  const {
+    body,
+    ventaId,
+    total,
+    tipoPago,
+    formaPago,
+    puntoVenta,
+    items,
+    paymentDetails,
+    clienteId,
+    clienteNombre,
+    insertarDetalle
+  } = contexto
+
+  const itemsCartera = buildCarteraCreditoItems(items)
+
+  if (insertarDetalle) {
+    for (const item of itemsCartera) {
+      await conn.query(
+        `INSERT INTO ventas_detalle (
+          venta_id,
+          producto_id,
+          descripcion,
+          cantidad,
+          precio_unitario,
+          discount_rate,
+          subtotal,
+          valor_total
+        ) VALUES (?, ?, ?, ?, ?, 0, ?, ?)`,
+        [
+          Number(ventaId),
+          item.id_producto ? Number(item.id_producto) : null,
+          item.descripcion,
+          item.cantidad,
+          item.valor_unitario,
+          item.valor_total,
+          item.valor_total
+        ]
+      )
+    }
+  }
+
+  const cliente = clienteId ? await getClienteForFactus(Number(clienteId), conn) : null
+  const clienteNit = String(cliente?.nit_cc || cliente?.identification || '').trim()
+  const clienteDireccion = String(cliente?.direccion || '').trim()
+  const clienteTelefono = String(cliente?.telefono || '').trim()
+  const nombreCliente = String(
+    clienteNombre || cliente?.nombre || cliente?.company || cliente?.names || ''
+  ).trim()
+
+  const fechaVenta = await obtenerFechaVentaParaSnapshot(conn, ventaId, body)
+
+  const payload = {
+    id_consecutivo: Number(ventaId),
+    numero_visible: String(body?.numero_visible || ventaId),
+    fecha: fechaVenta,
+    punto_venta: String(puntoVenta || 'ferreteria'),
+    cliente_id: clienteId ? Number(clienteId) : null,
+    cliente_nombre: nombreCliente,
+    cliente_data: {
+      id: cliente?.id ?? (clienteId ? Number(clienteId) : null),
+      nombre: nombreCliente,
+      nit_cc: clienteNit,
+      direccion: clienteDireccion,
+      telefono: clienteTelefono
+    },
+    cliente_nit: clienteNit,
+    cliente_direccion: clienteDireccion,
+    cliente_telefono: clienteTelefono,
+    total: normalizeVentaNumeric(total, 0),
+    tipo_pago: String(tipoPago || '').trim().toUpperCase() || 'CREDITO',
+    forma_pago: String(formaPago || '').trim() || 'CREDITO',
+    items: itemsCartera,
+    payment_details: Array.isArray(paymentDetails) ? paymentDetails : []
+  }
+
+  if (body?.aviso_transporte) {
+    payload.aviso_transporte = body.aviso_transporte
+  }
+
+  await conn.query(
+    `INSERT INTO cartera_facturas_credito (
+      id_consecutivo,
+      punto_venta,
+      fecha,
+      cliente_nombre,
+      total,
+      payload
+    ) VALUES (?, ?, ?, ?, ?, ?)
+    ON DUPLICATE KEY UPDATE
+      punto_venta = VALUES(punto_venta),
+      fecha = VALUES(fecha),
+      cliente_nombre = VALUES(cliente_nombre),
+      total = VALUES(total),
+      payload = VALUES(payload)`,
+    [
+      Number(ventaId),
+      payload.punto_venta,
+      fechaVenta,
+      nombreCliente,
+      payload.total,
+      JSON.stringify(payload)
+    ]
+  )
+
+  return payload
+}
+
 async function getNextVentaConsecutivo(conn = pool) {
   const [rows] = await conn.query(
     'SELECT id_consecutivo FROM ventas WHERE id_consecutivo >= 1000 ORDER BY id_consecutivo DESC LIMIT 1'
@@ -5847,6 +6000,25 @@ async function processVentaWithExistingLogic(conn, body, options = {}) {
 
   if (persistedPaymentDetails.length > 0) {
     await persistVentaPaymentDetails(conn, resolvedConsecutivo, persistedPaymentDetails)
+  }
+
+  if (esVentaCredito(tipo_pago)) {
+    // Cartera requiere, para facturas a crédito, las líneas en ventas_detalle y un
+    // snapshot en cartera_facturas_credito. En ventas electrónicas los detalles ya
+    // fueron persistidos por el flujo de facturación, por lo que solo se crea el snapshot.
+    await persistVentaCreditoCartera(conn, {
+      body,
+      ventaId: resolvedConsecutivo,
+      total: ventaTotal,
+      tipoPago: tipo_pago,
+      formaPago: forma_pago,
+      puntoVenta: punto_venta,
+      items,
+      paymentDetails: persistedPaymentDetails,
+      clienteId: cliente_id,
+      clienteNombre: body?.cliente_nombre,
+      insertarDetalle: !esFacturaElectronica
+    })
   }
 
   for (const it of items) {
