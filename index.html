@@ -70,13 +70,21 @@
   <a href="#" class="tab" id="ticketEditorAccess" title="Abrir editor de tickets">&#128196; Tickets</a>
 
   <div class="dropdown tab" id="cotizarDropdown"> <!-- Aquí agregamos el ID -->
-    <a href="#contacto" class="tab dropdown-button" onclick="toggleDropdown(event)">Cotizar</a>
+    <a href="#contacto" class="tab dropdown-button" onclick="toggleDropdown(event, 'cotizarDropdown')">Cotizar</a>
     <div class="dropdown-content">
       <a href="./techo_pvc.html">Techo</a>
       <a href="./piso_spc.html">Piso</a>
       <a href="./uv.html">Paredes</a>
       <a href="#" id="remision">Hacer Remisión</a>
       <a href="#" onclick="mostrarModal()">Otros productos</a>
+    </div>
+  </div>
+
+  <div class="dropdown tab" id="descargasDropdown">
+    <a href="#" class="tab dropdown-button" onclick="toggleDropdown(event, 'descargasDropdown')">Descargas</a>
+    <div class="dropdown-content">
+      <a href="https://ferredistribucionesalumas.com/sistema-contable/INSTALAR_SISTEMA_CONTABLE.bat">Instalar Sistema Contable</a>
+      <a href="https://ferredistribucionesalumas.com/sistema-contable/ACTUALIZAR_SISTEMA_CONTABLE.bat">Actualizar Sistema Contable</a>
     </div>
   </div>
 </nav>
@@ -118,17 +126,20 @@
 window.addEventListener('load', updateNavButtonsVisibility);
 window.addEventListener('resize', updateNavButtonsVisibility);
 
-  function toggleDropdown(event) {
+  function toggleDropdown(event, id) {
     event.preventDefault();
-    const dropdown = document.getElementById('cotizarDropdown');
+    const dropdown = document.getElementById(id);
+    if (!dropdown) return;
+    document.querySelectorAll('.dropdown.open').forEach(function (d) {
+      if (d !== dropdown) d.classList.remove('open');
+    });
     dropdown.classList.toggle('open');
   }
 
   document.addEventListener('click', function (e) {
-    const dropdown = document.getElementById('cotizarDropdown');
-    if (dropdown && !dropdown.contains(e.target)) {
-      dropdown.classList.remove('open');
-    }
+    document.querySelectorAll('.dropdown.open').forEach(function (d) {
+      if (!d.contains(e.target)) d.classList.remove('open');
+    });
   });
   document.addEventListener('DOMContentLoaded', () => {
     // Variables
