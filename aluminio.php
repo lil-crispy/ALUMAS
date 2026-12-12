@@ -169,12 +169,19 @@ if (($_GET['accion'] ?? '') === 'cliente-nit') {
   <div class="carrito-total" id="total">Total: $0</div>
 
   <div class="carrito-nit">
-    <label for="nit-cliente">NIT o número de celular (opcional)</label>
+    <div class="carrito-nit-titulo">
+      <span class="carrito-nit-icono" aria-hidden="true">🏷️</span>
+      <span>Precios de mayorista</span>
+    </div>
+    <p id="carrito-nit-ayuda" class="carrito-nit-ayuda">
+      Para acceder a los <strong>precios mayoristas</strong> debes estar registrado en nuestra base de datos como <strong>cliente al por mayor</strong>. Ingresa tu NIT o número de celular para verificarlo.
+    </p>
+    <label for="nit-cliente" class="carrito-nit-label">NIT o número de celular</label>
     <div class="carrito-nit-row">
-      <input type="text" id="nit-cliente" placeholder="Ej: 900123456 o 3197245235" inputmode="numeric" autocomplete="off">
+      <input type="text" id="nit-cliente" placeholder="Escribe tu NIT o celular aquí" inputmode="numeric" autocomplete="off" aria-describedby="carrito-nit-ayuda">
       <button type="button" id="btn-consultar-nit">Consultar</button>
     </div>
-    <div id="nit-estado" class="nit-estado"></div>
+    <div id="nit-estado" class="nit-estado" role="status" aria-live="polite"></div>
   </div>
 
   <button class="btn-comprar" onclick="finalizarCompra()">Finalizar Compra</button>
@@ -387,7 +394,7 @@ if (($_GET['accion'] ?? '') === 'cliente-nit') {
       } else if (!data.encontrado) {
         modoMayorista = false;
         clienteMayorista = null;
-        estado.textContent = 'Cliente no registrado. Se aplican precios finales.';
+        estado.textContent = 'No encontramos ese NIT o celular en nuestra base de datos. Los precios mayoristas son exclusivos para clientes registrados al por mayor. Se aplican precios finales.';
         estado.className = 'nit-estado nit-info';
       } else if (data.mayorista) {
         modoMayorista = true;
@@ -397,7 +404,7 @@ if (($_GET['accion'] ?? '') === 'cliente-nit') {
       } else {
         modoMayorista = false;
         clienteMayorista = null;
-        estado.textContent = `Cliente registrado como "${data.cliente.tipo_cliente || 'Cliente final'}". Se aplican precios finales.`;
+        estado.textContent = `Estás registrado como "${data.cliente.tipo_cliente || 'Cliente final'}". Los precios mayoristas son solo para clientes registrados al por mayor; se aplican precios finales.`;
         estado.className = 'nit-estado nit-info';
       }
     } catch (error) {

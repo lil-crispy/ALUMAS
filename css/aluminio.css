@@ -387,21 +387,49 @@ header.topbar {
   color: var(--brand-dark);
 }
 
-/* ---------- Consulta NIT ---------- */
+/* ---------- Consulta NIT / precios mayoristas ---------- */
 .carrito-nit {
   margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border);
+  padding: 1rem;
+  border: 1.5px solid var(--brand-light);
+  border-radius: var(--radius);
+  background: var(--brand-soft);
 }
 
-.carrito-nit label {
+.carrito-nit-titulo {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--brand-dark);
+  margin-bottom: .4rem;
+}
+
+.carrito-nit-icono {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.carrito-nit-ayuda {
+  margin: 0 0 .85rem;
+  font-size: .82rem;
+  line-height: 1.45;
+  color: #3b4a63;
+}
+
+.carrito-nit-ayuda strong {
+  color: var(--brand-dark);
+}
+
+.carrito-nit-label {
   display: block;
-  font-size: .78rem;
+  font-size: .74rem;
   font-weight: 700;
-  color: var(--muted);
+  color: var(--brand);
   text-transform: uppercase;
   letter-spacing: .04em;
-  margin-bottom: .45rem;
+  margin-bottom: .4rem;
 }
 
 .carrito-nit-row {
@@ -412,9 +440,9 @@ header.topbar {
 .carrito-nit-row input {
   flex: 1;
   min-width: 0;
-  padding: .65rem .8rem;
+  padding: .7rem .85rem;
   border-radius: 10px;
-  border: 1px solid var(--border);
+  border: 1.5px solid #cfdcf5;
   background: #fff;
   color: var(--text);
   font-size: .95rem;
@@ -422,25 +450,29 @@ header.topbar {
 }
 
 .carrito-nit-row input:focus {
-  border-color: var(--brand-light);
-  box-shadow: 0 0 0 3px var(--brand-soft);
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(0, 120, 255, .2);
 }
 
 .carrito-nit-row button {
   background: var(--brand);
   color: #fff;
   border: none;
-  padding: .65rem 1rem;
+  padding: .7rem 1.1rem;
   border-radius: 10px;
   font-weight: 700;
   font-size: .9rem;
   cursor: pointer;
   white-space: nowrap;
-  transition: background .15s ease;
+  transition: background .15s ease, transform .15s ease;
 }
 
 .carrito-nit-row button:hover {
   background: var(--brand-light);
+}
+
+.carrito-nit-row button:active {
+  transform: scale(.96);
 }
 
 .nit-estado {
