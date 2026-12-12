@@ -1,3 +1,50 @@
+<?php
+// Endpoint AJAX: consulta de cliente por NIT para aplicar precios mayoristas.
+if (($_GET['accion'] ?? '') === 'cliente-nit') {
+    header('Content-Type: application/json; charset=utf-8');
+    require_once 'db.php';
+
+    $nit = preg_replace('/\D+/', '', (string) ($_GET['nit'] ?? ''));
+
+    if (strlen($nit) < 5) {
+        echo json_encode(['ok' => false, 'mensaje' => 'Ingrese un NIT o documento válido (mínimo 5 dígitos).']);
+        exit;
+    }
+
+    try {
+        $sql = "SELECT nombre, nit_cc, telefono, direccion, tipo_cliente
+                FROM clientes
+                WHERE REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(nit_cc, ''), '.', ''), '-', ''), ' ', ''), ',', '') = ?
+                LIMIT 1";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute([$nit]);
+        $cliente = $stmt->fetch();
+
+        if (!$cliente) {
+            echo json_encode(['ok' => true, 'encontrado' => false]);
+            exit;
+        }
+
+        $esMayorista = stripos((string) $cliente['tipo_cliente'], 'mayor') !== false;
+
+        echo json_encode([
+            'ok' => true,
+            'encontrado' => true,
+            'mayorista' => $esMayorista,
+            'cliente' => [
+                'nombre' => $cliente['nombre'],
+                'nit' => $cliente['nit_cc'],
+                'telefono' => $cliente['telefono'],
+                'direccion' => $cliente['direccion'],
+                'tipo_cliente' => $cliente['tipo_cliente'],
+            ],
+        ]);
+    } catch (PDOException $e) {
+        echo json_encode(['ok' => false, 'mensaje' => 'Error consultando el cliente.']);
+    }
+    exit;
+}
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -23,52 +70,6 @@
     <button class="abrir-carrito" id="btn-carrito">🛒 <span class="carrito-label">Ver Carrito</span></button>
   </div>
 </header>
-<div id="ticket" style="display: none; font-family: monospace; padding: 10px;">
-  <!-- Logo y número de celular -->
-  <h1 style="text-align: center; font-family: 'Arial', sans-serif;">ALUMAS</h1>
-  <h3 style="text-align: center;">🛒 ORDEN DE COMPRA </h3>
-  <samp style="text-align: center;">📞 3197245235 </samp>
-  <div style="text-align: center; margin-top: 20px;">_______________________</div>
-  <div style="text-align: center; margin-top: 20px;">Descripcion de prodcutos:</div>
-
-  <!-- Los items del ticket, ahora más cerca de la línea -->
-  <div id="ticket-items" style="margin-top: 5px;"></div>
-
-  <div id="ticket-total" style="margin-top: 10px;"></div>
-
-  <div style="text-align: center; margin-top: 20px;">Gracias por su compra</div>
-</div>
-
-<!-- Estilos responsivos -->
-<style>
-  @media (max-width: 600px) {
-    #ticket {
-      padding: 15px;
-    }
-
-    #ticket h1 {
-      font-size: 18px;
-      font-family: 'Arial', sans-serif; 
-    }
-
-    #ticket h3 {
-      font-size: 12px;
-    }
-
-    #ticket-items,
-    #ticket-total {
-      font-size: 14px;
-    }
-
-    #ticket img {
-      max-width: 80px;
-    }
-
-    #ticket span {
-      font-size: 12px;
-    }
-  }
-</style>
 
 <div class="buscar">
   <input type="text" id="buscador" placeholder="Buscar producto..." onkeyup="filtrarProductos()">
@@ -111,9 +112,6 @@
           $imagen = $row['imagen'];
           $ue = '';
 
-          // Precio que se usa al agregar al carrito: mayorista si existe, si no el final.
-          $precio_carrito = $precio_mayorista > 0 ? $precio_mayorista : $precio_final;
-
           // Construir una URL publica directa al servidor de imagenes.
           $ruta_web_imagen = construirUrlImagenProducto($imagen);
 
@@ -149,7 +147,7 @@
             </div>
             <div class="acciones">
               <input type="number" value="' . $input_value . '" min="1" aria-label="Cantidad">
-              <button onclick="agregarAlCarrito(\'' . htmlspecialchars($nombre, ENT_QUOTES) . '\', ' . $precio_carrito . ', this)">Agregar</button>
+              <button onclick="agregarAlCarrito(this)">Agregar</button>
             </div>
           </div>';
       }
@@ -161,20 +159,23 @@
 
 
 <div class="carrito-container" id="carrito">
-  <div class="carrito-header">Carrito</div>
+  <div class="carrito-header">
+    <span>Carrito</span>
+    <button type="button" class="cerrar-carrito" id="btn-cerrar-carrito" aria-label="Cerrar carrito">&times;</button>
+  </div>
   <div id="carrito-items"></div>
   <div class="carrito-total" id="total">Total: $0</div>
-  <button class="btn-comprar" onclick="mostrarFormulario()">Comprar</button>
 
-  <div class="formulario-compra" id="formulario-compra">
-    <input type="text" id="nombre-ferreteria" placeholder="Nombre de la ferretería">
-    <input type="text" id="direccion-ferreteria" placeholder="Dirección de la ferretería">
-    <button onclick="imprimirOrdenCompra()" class="btn-imprimir">🖨️ Imprimir orden de compra</button>
-<button id="editar-precios-btn" class="editar-precios-btn">✏️ Editar precios</button>
-
-
-    <button class="btn-comprar" onclick="finalizarCompra()">Finalizar Compra</button>
+  <div class="carrito-nit">
+    <label for="nit-cliente">NIT o documento (opcional)</label>
+    <div class="carrito-nit-row">
+      <input type="text" id="nit-cliente" placeholder="Ej: 900123456" inputmode="numeric" autocomplete="off">
+      <button type="button" id="btn-consultar-nit">Consultar</button>
+    </div>
+    <div id="nit-estado" class="nit-estado"></div>
   </div>
+
+  <button class="btn-comprar" onclick="finalizarCompra()">Finalizar Compra</button>
 </div>
 <div id="notificacion" style="display:none; position:fixed; top:10px; left:50%; transform:translateX(-50%); background-color:#4CAF50; color:white; padding:10px 20px; border-radius:5px; z-index:9999; font-weight:bold;">
   EL PRODUCTO SE HA AGREGADO CORRECTAMENTE
@@ -183,6 +184,21 @@
 <script>
   
   let carrito = [];
+  // Modo mayorista se activa al consultar un NIT registrado como "al por mayor".
+  let modoMayorista = false;
+  let clienteMayorista = null;
+
+  // Precio unitario de un item segun el modo activo (final o mayorista).
+  function precioUnitario(item) {
+    if (modoMayorista && item.precio_mayorista > 0) return item.precio_mayorista;
+    if (item.precio_final > 0) return item.precio_final;
+    return item.precio_mayorista;
+  }
+
+  // Cierra el desplegable del carrito.
+  function cerrarCarrito() {
+    document.getElementById('carrito').classList.remove('open');
+  }
 
   function mostrarNotificacion(mensaje) {
     const notificacion = document.getElementById("notificacion");
@@ -205,11 +221,15 @@
     );
   }
 
-  function agregarAlCarrito(nombre, precio, boton) {
+  function agregarAlCarrito(boton) {
     const productoDiv = boton.closest('.producto');
     const cantidadInput = productoDiv.querySelector('input[type="number"]');
-    let cantidad = parseInt(cantidadInput.value);
+    let cantidad = parseInt(cantidadInput.value) || 1;
+    if (cantidad < 1) cantidad = 1;
     const imgSrc = productoDiv.querySelector('img').src;
+    const nombre = productoDiv.getAttribute('data-nombre') || productoDiv.querySelector('.descripcion').textContent;
+    const precioFinal = parseFloat(productoDiv.getAttribute('data-precio-final')) || 0;
+    const precioMayorista = parseFloat(productoDiv.getAttribute('data-precio-mayorista')) || 0;
 
     const ueData = productoDiv.getAttribute('data-ue');
     if (ueData) {
@@ -226,7 +246,8 @@
       mostrarNotificacion(`${nombre} se ha agregado correctamente`);
     }
 
-    carrito.push({ nombre, precio, cantidad, imgSrc });
+    // Por defecto se agrega con el precio final (aun no se sabe si es ferreteria).
+    carrito.push({ nombre, precio_final: precioFinal, precio_mayorista: precioMayorista, cantidad, imgSrc });
     mostrarCarrito();
   }
 
@@ -236,42 +257,36 @@
   }
 
   function mostrarCarrito() {
-  const carritoItems = document.getElementById('carrito-items');
-  carritoItems.innerHTML = '';
-  let total = 0;
+    const carritoItems = document.getElementById('carrito-items');
+    carritoItems.innerHTML = '';
+    let total = 0;
 
-  carrito.forEach((item, index) => {
-    const div = document.createElement('div');
-    div.className = 'carrito-item';
-    div.innerHTML = `
-      <img src="${item.imgSrc}" alt="${item.nombre}">
-      <div class="carrito-item-details">
-        <div>${item.nombre}</div>
-        <div>Cant: ${item.cantidad}</div>
-        <div>
-          $<input type="number" min="0" step="100" value="${item.precio}" data-index="${index}" class="editable-precio" disabled style="width: 80px;">
+    if (!carrito.length) {
+      carritoItems.innerHTML = '<p class="carrito-vacio">Tu carrito está vacío.</p>';
+      document.getElementById('total').textContent = 'Total: $0';
+      return;
+    }
+
+    carrito.forEach((item, index) => {
+      const precio = precioUnitario(item);
+      const subtotal = precio * item.cantidad;
+      total += subtotal;
+
+      const div = document.createElement('div');
+      div.className = 'carrito-item';
+      div.innerHTML = `
+        <img src="${item.imgSrc}" alt="${item.nombre}">
+        <div class="carrito-item-details">
+          <div class="carrito-item-nombre">${item.nombre}</div>
+          <div class="carrito-item-precio">$${precio.toLocaleString()} x ${item.cantidad} = <strong>$${subtotal.toLocaleString()}</strong></div>
         </div>
-      </div>
-      <button class="eliminar-item" onclick="eliminarDelCarrito(${index})">🗑️</button>
-    `;
-    carritoItems.appendChild(div);
-    total += item.precio * item.cantidad;
-  });
-
-  document.getElementById('total').textContent = `Total: $${total.toLocaleString()}`;
-  
-  // Event listener para editar precios
-  document.querySelectorAll('.editable-precio').forEach(input => {
-    input.addEventListener('input', (e) => {
-      const index = parseInt(e.target.getAttribute('data-index'));
-      const nuevoPrecio = parseInt(e.target.value);
-      if (!isNaN(nuevoPrecio) && nuevoPrecio >= 0) {
-        carrito[index].precio = nuevoPrecio;
-        mostrarCarrito();
-      }
+        <button class="eliminar-item" onclick="eliminarDelCarrito(${index})" aria-label="Eliminar">🗑️</button>
+      `;
+      carritoItems.appendChild(div);
     });
-  });
-}
+
+    document.getElementById('total').textContent = `Total: $${total.toLocaleString()}`;
+  }
 
   function filtrarProductos() {
     const inputRaw = document.getElementById('buscador').value;
@@ -301,204 +316,113 @@
     });
   }
 
-  function mostrarFormulario() {
-    document.getElementById('formulario-compra').style.display = 'flex';
+  // Consulta el NIT en la base de datos y activa precios mayoristas si aplica.
+  async function consultarNit() {
+    const input = document.getElementById('nit-cliente');
+    const estado = document.getElementById('nit-estado');
+    const nit = (input.value || '').replace(/\D+/g, '');
+
+    if (nit.length < 5) {
+      modoMayorista = false;
+      clienteMayorista = null;
+      estado.textContent = 'Ingresa un NIT válido para consultar precios mayoristas.';
+      estado.className = 'nit-estado nit-error';
+      mostrarCarrito();
+      return;
+    }
+
+    estado.textContent = 'Consultando...';
+    estado.className = 'nit-estado';
+
+    try {
+      const resp = await fetch(`aluminio.php?accion=cliente-nit&nit=${encodeURIComponent(nit)}`);
+      const data = await resp.json();
+
+      if (!data.ok) {
+        modoMayorista = false;
+        clienteMayorista = null;
+        estado.textContent = data.mensaje || 'No se pudo consultar el cliente.';
+        estado.className = 'nit-estado nit-error';
+      } else if (!data.encontrado) {
+        modoMayorista = false;
+        clienteMayorista = null;
+        estado.textContent = 'Cliente no registrado. Se aplican precios finales.';
+        estado.className = 'nit-estado nit-info';
+      } else if (data.mayorista) {
+        modoMayorista = true;
+        clienteMayorista = data.cliente;
+        estado.textContent = `✅ Cliente al por mayor: ${data.cliente.nombre || ''}. Precios mayoristas aplicados.`;
+        estado.className = 'nit-estado nit-ok';
+      } else {
+        modoMayorista = false;
+        clienteMayorista = null;
+        estado.textContent = `Cliente registrado como "${data.cliente.tipo_cliente || 'Cliente final'}". Se aplican precios finales.`;
+        estado.className = 'nit-estado nit-info';
+      }
+    } catch (error) {
+      modoMayorista = false;
+      clienteMayorista = null;
+      estado.textContent = 'Error de conexión al consultar el cliente.';
+      estado.className = 'nit-estado nit-error';
+    }
+
+    mostrarCarrito();
   }
 
   function finalizarCompra() {
-  const nombre = document.getElementById('nombre-ferreteria').value.trim();
-  const direccion = document.getElementById('direccion-ferreteria').value.trim();
-  if (!nombre || !direccion) {
-    alert('Por favor llena todos los campos.');
-    return;
-  }
-
-  let mensaje = `*Pedido de ferretería*\n`;
-  mensaje += `*Nombre:* ${nombre}\n`;
-  mensaje += `*Dirección:* ${direccion}\n\n`;
-  carrito.forEach(item => {
-    mensaje += `🔹 ${item.nombre} (Cant: ${item.cantidad}) - $${(item.precio * item.cantidad).toLocaleString()}\n`;
-  });
-
-  const totalTexto = document.getElementById('total').textContent;
-  mensaje += `\n*${totalTexto}*`;
-
-  const mensajeCodificado = encodeURIComponent(mensaje);
-  const numero = "573197245235";
-
-  // Detectar si es dispositivo móvil
-  const esMovil = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-
-  if (esMovil) {
-    // Abre app WhatsApp
-    window.location.href = `intent://send?phone=${numero}&text=${mensajeCodificado}#Intent;scheme=smsto;package=com.whatsapp;action=android.intent.action.SENDTO;end`;
-  } else {
-    // Abre versión web
-    window.open(`https://wa.me/${numero}?text=${mensajeCodificado}`, '_blank');
-  }
-}
-
-
-  async function convertirImagenABase64(url) {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      img.crossOrigin = "Anonymous";
-      img.onload = function () {
-        const canvas = document.createElement("canvas");
-        canvas.width = img.width;
-        canvas.height = img.height;
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0);
-        const dataURL = canvas.toDataURL("image/png");
-        resolve(dataURL);
-      };
-      img.onerror = function (error) {
-        console.error("Error al cargar la imagen:", error);
-        reject(error);
-      };
-      img.src = url;
-    });
-  }
-
-  async function imprimirOrdenCompra() {
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({
-      orientation: 'portrait',
-      unit: 'mm',
-      format: 'a4'
-    });
-
-    const nombreFerreteria = document.getElementById('nombre-ferreteria').value.trim();
-    const direccionFerreteria = document.getElementById('direccion-ferreteria').value.trim();
-
-    let y = 20;
-    let total = 0;
-
-    try {
-const logoBase64 = await convertirImagenABase64('./img/logo5.webp');
-const logoWidth = 120;
-const logoHeight = 45;
-const x = 4; // margen izquierdo
-doc.addImage(logoBase64, 'PNG', x, y, logoWidth, logoHeight);
-
-y += logoHeight + 10;
-
-    } catch (error) {
-      console.error("No se pudo cargar el logo:", error);
+    if (!carrito.length) {
+      alert('Tu carrito está vacío.');
+      return;
     }
 
-// Obtener fecha y hora actual
-const fechaActual = new Date();
-const fechaStr = fechaActual.toLocaleDateString();  // Ej: 04/06/2025
-const horaStr = fechaActual.toLocaleTimeString();   // Ej: 15:45:22
+    let mensaje = clienteMayorista ? `*Pedido de ferretería*\n` : `*Pedido*\n`;
+    if (clienteMayorista) {
+      mensaje += `*Nombre:* ${clienteMayorista.nombre || ''}\n`;
+      if (clienteMayorista.direccion) mensaje += `*Dirección:* ${clienteMayorista.direccion}\n`;
+      if (clienteMayorista.nit) mensaje += `*NIT:* ${clienteMayorista.nit}\n`;
+    }
+    mensaje += `\n`;
 
-doc.setFont("helvetica", "bold");
-doc.setFontSize(26);
-doc.text('REMISIÓN DE COMPRA', 20, y);
-y += 16;
+    carrito.forEach(item => {
+      const precio = precioUnitario(item);
+      mensaje += `🔹 ${item.nombre} (Cant: ${item.cantidad}) - $${(precio * item.cantidad).toLocaleString()}\n`;
+    });
 
-// Teléfono de ventas
-doc.setFontSize(16);
-doc.setFont("helvetica", "normal");
-doc.text('Ventas:  3197245235', 20, y);
-y += 8;
+    const total = carrito.reduce((acc, item) => acc + precioUnitario(item) * item.cantidad, 0);
+    mensaje += `\n*Total: $${total.toLocaleString()}*`;
 
-// Hora
-doc.text(`Hora: ${horaStr}`, 20, y);
-y += 8;
+    const mensajeCodificado = encodeURIComponent(mensaje);
+    const numero = "573197245235";
 
-// Fecha
-doc.text(`Fecha: ${fechaStr}`, 20, y);
-y += 12;
+    // Detectar si es dispositivo móvil
+    const esMovil = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
-// Datos de la ferretería
-doc.setFontSize(20);
-doc.text(`Nombre: ${nombreFerreteria || 'ALUMAS FERRETERÍA'}`, 20, y);
-y += 12;
-doc.text(`Dirección: ${direccionFerreteria || 'Dirección no especificada'}`, 20, y);
-y += 14;
-
-// Línea separadora
-doc.setLineWidth(0.5);
-doc.line(20, y, 190, y);
-y += 10;
-
-// Título de detalle
-doc.setFont("helvetica", "bold");
-doc.setFontSize(20);
-doc.text("Detalle del pedido:", 20, y);
-y += 14;
-
-// Listado del carrito
-doc.setFontSize(18);
-doc.setFont("helvetica", "normal");
-
-carrito.forEach(item => {
-  const subtotal = item.precio * item.cantidad;
-  total += subtotal;
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(18);
-  doc.text(`${item.nombre.substring(0, 60)}`, 25, y);
-  y += 10;
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(16);
-  doc.text(`Cantidad: ${item.cantidad}  |  Subtotal: $${subtotal.toLocaleString()}`, 30, y);
-  y += 14;
-
-  if (y > 270) {
-    doc.addPage();
-    y = 20;
-  }
-});
-
-doc.setLineWidth(0.5);
-doc.line(20, y, 190, y);
-y += 14;
-
-// TOTAL alineado a la izquierda
-doc.setFontSize(22);
-doc.setFont("helvetica", "bold");
-doc.text(`TOTAL: $${total.toLocaleString()}`, 20, y);
-y += 20;
-
-// Mensaje final
-doc.setFontSize(16);
-doc.setFont("helvetica", "italic");
-doc.text('Gracias por tu compra.', 20, y);
-y += 8;
-doc.text('www.ferredistribucionesalumas.com', 20, y);
-
-doc.save('remision_ALUMAS.pdf');
-
+    if (esMovil) {
+      // Abre app WhatsApp
+      window.location.href = `intent://send?phone=${numero}&text=${mensajeCodificado}#Intent;scheme=smsto;package=com.whatsapp;action=android.intent.action.SENDTO;end`;
+    } else {
+      // Abre versión web
+      window.open(`https://wa.me/${numero}?text=${mensajeCodificado}`, '_blank');
+    }
   }
 
  document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-carrito').addEventListener('click', toggleCarrito);
-
+  document.getElementById('btn-cerrar-carrito').addEventListener('click', cerrarCarrito);
   document.getElementById('buscador').addEventListener('keyup', filtrarProductos);
 
-  // 👉 NUEVO BLOQUE: botón editar precios
-  const btnEditarPrecios = document.getElementById('editar-precios-btn');
-  if (btnEditarPrecios) {
-    btnEditarPrecios.addEventListener('click', () => {
-      const clave = prompt("Ingrese la clave para editar precios:");
-      if (clave === "0000") {
-        document.querySelectorAll('.editable-precio').forEach(input => {
-          input.disabled = false;
-        });
-        alert("Ahora puedes editar los precios.");
-      } else {
-        alert("Clave incorrecta.");
-      }
+  const btnConsultarNit = document.getElementById('btn-consultar-nit');
+  if (btnConsultarNit) btnConsultarNit.addEventListener('click', consultarNit);
+
+  const nitInput = document.getElementById('nit-cliente');
+  if (nitInput) {
+    nitInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); consultarNit(); }
     });
   }
 });
 
 </script>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
 <!-- Modal para imagen ampliada -->
 <div id="imageModal" class="image-modal">

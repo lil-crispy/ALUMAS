@@ -211,29 +211,17 @@ header.topbar {
   letter-spacing: .04em;
 }
 
-.precio-final .precio-valor {
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--muted);
-  text-decoration: line-through;
-}
-
-.precio-mayor {
-  background: #f0f7ff;
-  border-radius: 10px;
-  padding: .4rem .6rem;
-  margin-top: .1rem;
-}
-
-.precio-mayor .precio-etiqueta {
-  color: var(--brand);
-  font-weight: 700;
-}
-
-.precio-mayor .precio-valor {
-  font-size: 1.5rem;
+.precio-linea .precio-valor {
+  font-size: 1.15rem;
   font-weight: 800;
-  color: var(--brand);
+  color: var(--brand-dark);
+  text-decoration: none;
+}
+
+.precio-final .precio-etiqueta,
+.precio-mayor .precio-etiqueta {
+  color: var(--muted);
+  font-weight: 700;
 }
 
 /* ---------- Acciones ---------- */
@@ -287,6 +275,7 @@ header.topbar {
   width: 380px;
   max-width: 92vw;
   height: 100%;
+  height: 100dvh;
   background: #fff;
   color: var(--text);
   border-left: 1px solid var(--border);
@@ -294,7 +283,7 @@ header.topbar {
   padding: 1.25rem;
   transition: right .3s ease;
   z-index: 2000;
-  overflow-y: auto;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
 }
@@ -303,13 +292,143 @@ header.topbar {
   right: 0;
 }
 
+#carrito-items {
+  flex: 1;
+  overflow-y: auto;
+  margin: 0 -.25rem;
+  padding: 0 .25rem;
+}
+
 .carrito-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   font-size: 1.35rem;
   font-weight: 800;
   color: var(--brand);
   margin-bottom: 1rem;
   padding-bottom: .75rem;
   border-bottom: 2px solid var(--brand-soft);
+}
+
+.cerrar-carrito {
+  background: var(--brand-soft);
+  color: var(--brand);
+  border: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background .15s ease, transform .15s ease;
+}
+
+.cerrar-carrito:hover {
+  background: var(--brand);
+  color: #fff;
+  transform: rotate(90deg);
+}
+
+.carrito-vacio {
+  text-align: center;
+  color: var(--muted);
+  padding: 2rem 0;
+  font-size: .95rem;
+}
+
+.carrito-item-nombre {
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: .2rem;
+}
+
+.carrito-item-precio {
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+.carrito-item-precio strong {
+  color: var(--brand-dark);
+}
+
+/* ---------- Consulta NIT ---------- */
+.carrito-nit {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.carrito-nit label {
+  display: block;
+  font-size: .78rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  margin-bottom: .45rem;
+}
+
+.carrito-nit-row {
+  display: flex;
+  gap: .5rem;
+}
+
+.carrito-nit-row input {
+  flex: 1;
+  min-width: 0;
+  padding: .65rem .8rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text);
+  font-size: .95rem;
+  outline: none;
+}
+
+.carrito-nit-row input:focus {
+  border-color: var(--brand-light);
+  box-shadow: 0 0 0 3px var(--brand-soft);
+}
+
+.carrito-nit-row button {
+  background: var(--brand);
+  color: #fff;
+  border: none;
+  padding: .65rem 1rem;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: .9rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .15s ease;
+}
+
+.carrito-nit-row button:hover {
+  background: var(--brand-light);
+}
+
+.nit-estado {
+  margin-top: .55rem;
+  font-size: .82rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.nit-estado.nit-ok {
+  color: var(--accent-dark);
+  font-weight: 600;
+}
+
+.nit-estado.nit-info {
+  color: var(--brand);
+}
+
+.nit-estado.nit-error {
+  color: #e53935;
 }
 
 .carrito-item {
@@ -375,43 +494,6 @@ header.topbar {
 
 .btn-comprar:hover {
   background: var(--accent-dark);
-}
-
-.formulario-compra {
-  display: none;
-  flex-direction: column;
-  gap: .75rem;
-  margin-top: 1rem;
-}
-
-.formulario-compra input {
-  padding: .65rem .8rem;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: #fff;
-  color: var(--text);
-  outline: none;
-}
-
-.formulario-compra input:focus {
-  border-color: var(--brand-light);
-  box-shadow: 0 0 0 3px var(--brand-soft);
-}
-
-.editar-precios-btn,
-.btn-imprimir {
-  background: #fff;
-  color: var(--brand);
-  border: 1px solid var(--brand);
-  padding: .6rem 1rem;
-  border-radius: 10px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.editar-precios-btn:hover,
-.btn-imprimir:hover {
-  background: var(--brand-soft);
 }
 
 /* ---------- Modal de imagen ---------- */
@@ -519,8 +601,8 @@ header.topbar {
     padding: 0 .75rem .4rem;
   }
 
-  .precio-mayor .precio-valor {
-    font-size: 1.25rem;
+  .precio-linea .precio-valor {
+    font-size: 1.05rem;
   }
 
   .acciones {
@@ -531,6 +613,28 @@ header.topbar {
   .acciones button {
     padding: .55rem .6rem;
     font-size: .88rem;
+  }
+
+  .carrito-container {
+    width: 100%;
+    max-width: 100vw;
+    padding: 1rem;
+  }
+
+  .carrito-header {
+    font-size: 1.2rem;
+  }
+
+  .carrito-nit-row {
+    flex-wrap: wrap;
+  }
+
+  .carrito-nit-row input {
+    flex: 1 1 100%;
+  }
+
+  .carrito-nit-row button {
+    flex: 1 1 100%;
   }
 }
 
