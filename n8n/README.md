@@ -30,24 +30,16 @@ Esta carpeta contiene la infraestructura versionada de `n8n` dentro del proyecto
 
 La carpeta `workflows/` queda preparada para guardar exportaciones JSON de workflows en el futuro.
 
-## Opcion B Linux para WhatsApp
+## Campaña diaria de clientes (9AM)
 
-Ya queda versionada una primera base para la automatizacion Linux-only del envio diario:
+El workflow operativo es `workflows/alumas_clientes_diario_9am_evolution_template.json`.
 
-- `scripts/alumas_whatsapp_campaign.py`
-- `scripts/alumas_whatsapp_campaign.js`
-- `scripts/sync_contactos_to_vps.ps1`
-- `workflows/alumas_whatsapp_diario_linux_option_b.json`
-- `workflows/alumas_padres_buenas_noches_2130_template.json`
-- `workflows/alumas_clientes_diario_9am_evolution_template.json`
+- Se ejecuta de lunes a viernes a las `9:00 AM` en `America/Bogota`.
+- Toma los clientes en vivo desde `status_generator_service` (endpoint `/clientes-telefonos`), que lee la misma MySQL del backend.
+- Filtra por `enviar_mensaje_semanal = 1` y usa `mensaje_semanal` si existe (con el marcador `{nombre}`) o el mensaje por defecto.
+- Reparte los contactos de forma equitativa entre los días (`indice % 5`).
 
-Esta base resuelve correctamente:
-
-- el dia actual en `America/Bogota`
-- la validacion de que el dia calculado coincide con el dia del sistema
-- la semana comercial del mes en bloques `1-8`, `9-16`, `17-24`, `25+`
-- la promocion vigente tomada desde `promociones_por_semana`
-- el lote de contactos del dia desde `mensajes_por_dia`
+También están versionados `workflows/alumas_padres_buenas_noches_2130_template.json` y los workflows de estados (8AM) y reportes (7PM).
 
 ## Generador interno de estados para WhatsApp
 
@@ -88,20 +80,10 @@ Estado actual de esta opcion:
 
 ## Fuente operativa de contactos
 
-El archivo canónico sigue siendo el `contactos.json` del sistema actual de Windows.
+Los contactos ya no provienen de listas estáticas. `n8n` los obtiene en cada ejecución desde `status_generator_service` (`/clientes-telefonos`), que consulta la MySQL compartida (tabla `clientes` con `enviar_mensaje_semanal = 1`).
 
-- el editor local sigue siendo el punto de edición y actualización desde BD/API
-- el VPS usa una copia sincronizada en `n8n/runtime/contactos.json`
 - el token operativo de Evolution para los workflows se guarda fuera de Git en `n8n/runtime/evolution_instance_token.txt`
-- el script `scripts/sync_contactos_to_vps.ps1` valida y copia ese archivo al VPS sin subirlo a Git
-
-### Requisito pendiente para ejecutar desde n8n
-
-Como `n8n` corre en Docker, el nodo `Execute Command` se ejecuta dentro del contenedor, no en el host. Antes de activar este workflow, el contenedor debe poder ver:
-
-- el script `scripts/alumas_whatsapp_campaign.py`
-- una ruta persistente con `contactos.json`
-- la futura capa Linux de envio
+- `contactos.json` se conserva únicamente como fuente de la promoción semanal que se agrega al mensaje
 
 ## Acceso actual
 
