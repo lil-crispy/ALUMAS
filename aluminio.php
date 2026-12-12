@@ -11,7 +11,18 @@
 </head>
 <body>
 
-<header>PRECIOS EXCLUSIVOS PARA ALMACENES</header>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <img src="./img/LOGO3.webp" alt="ALUMAS" class="brand-logo">
+      <div class="brand-text">
+        <strong>ALUMAS</strong>
+        <span>Precios exclusivos para almacenes</span>
+      </div>
+    </div>
+    <button class="abrir-carrito" id="btn-carrito">🛒 <span class="carrito-label">Ver Carrito</span></button>
+  </div>
+</header>
 <div id="ticket" style="display: none; font-family: monospace; padding: 10px;">
   <!-- Logo y número de celular -->
   <h1 style="text-align: center; font-family: 'Arial', sans-serif;">ALUMAS</h1>
@@ -63,8 +74,6 @@
   <input type="text" id="buscador" placeholder="Buscar producto..." onkeyup="filtrarProductos()">
 </div>
 
-<button class="abrir-carrito" id="btn-carrito">🛒 Ver Carrito</button>
-
 <div class="catalogo" id="catalogo">
   <?php
   require_once 'db.php';
@@ -91,19 +100,19 @@
 
   try {
       // Consulta para obtener los productos del inventario
-      // Se asume que la tabla 'inventario' tiene las columnas: nombre, precio_mayor, imagen, unidad_empaque
-      // Ajusta los nombres de columnas según tu base de datos real.
-      $sql = "SELECT nombre, precio_mayorista, imagen FROM productos";
+      // Tabla 'productos' con columnas: nombre, precio_final, precio_mayorista, imagen
+      $sql = "SELECT nombre, precio_final, precio_mayorista, imagen FROM productos";
       $stmt = $pdo->query($sql);
 
       while ($row = $stmt->fetch()) {
           $nombre = $row['nombre'];
-          $precio = $row['precio_mayorista'];
+          $precio_final = (float) $row['precio_final'];
+          $precio_mayorista = (float) $row['precio_mayorista'];
           $imagen = $row['imagen'];
           $ue = '';
 
-          // Formatear precio
-          $precio_formateado = "$" . number_format($precio, 0, ',', '.');
+          // Precio que se usa al agregar al carrito: mayorista si existe, si no el final.
+          $precio_carrito = $precio_mayorista > 0 ? $precio_mayorista : $precio_final;
 
           // Construir una URL publica directa al servidor de imagenes.
           $ruta_web_imagen = construirUrlImagenProducto($imagen);
@@ -111,20 +120,36 @@
           // Generar atributo data-ue si existe
           $data_ue_attr = $ue ? 'data-ue="' . htmlspecialchars($ue) . '"' : '';
 
+          // Bloque de precios (final + mayorista)
+          $precios_html = '';
+          if ($precio_final > 0) {
+              $precios_html .= '
+              <div class="precio-linea precio-final">
+                <span class="precio-etiqueta">Precio final</span>
+                <span class="precio-valor">$' . number_format($precio_final, 0, ',', '.') . '</span>
+              </div>';
+          }
+          if ($precio_mayorista > 0) {
+              $precios_html .= '
+              <div class="precio-linea precio-mayor">
+                <span class="precio-etiqueta">Precio mayorista</span>
+                <span class="precio-valor">$' . number_format($precio_mayorista, 0, ',', '.') . '</span>
+              </div>';
+          }
+
           // Valor inicial del input
           $input_value = 1;
-          // Si la unidad de empaque es un número simple, podríamos usarlo como mínimo, 
-          // pero el HTML original variaba (algunos min=1, otros min=UE).
-          // Usaremos 1 por defecto.
 
           echo '
-          <div class="producto" data-nombre="' . htmlspecialchars($nombre) . '" ' . $data_ue_attr . '>
+          <div class="producto" data-nombre="' . htmlspecialchars($nombre) . '" ' . $data_ue_attr . '
+               data-precio-final="' . $precio_final . '" data-precio-mayorista="' . $precio_mayorista . '">
             <img src="' . htmlspecialchars($ruta_web_imagen) . '" alt="' . htmlspecialchars($nombre) . '" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=\'./img/LOGO3.webp\';">
             <div class="descripcion">' . htmlspecialchars($nombre) . '</div>
-            <div class="precio">' . $precio_formateado . '</div>
+            <div class="precios">' . $precios_html . '
+            </div>
             <div class="acciones">
-              <input type="number" value="' . $input_value . '" min="1">
-              <button onclick="agregarAlCarrito(\'' . htmlspecialchars($nombre, ENT_QUOTES) . '\', ' . $precio . ', this)">Agregar</button>
+              <input type="number" value="' . $input_value . '" min="1" aria-label="Cantidad">
+              <button onclick="agregarAlCarrito(\'' . htmlspecialchars($nombre, ENT_QUOTES) . '\', ' . $precio_carrito . ', this)">Agregar</button>
             </div>
           </div>';
       }
@@ -451,15 +476,6 @@ doc.save('remision_ALUMAS.pdf');
 
  document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-carrito').addEventListener('click', toggleCarrito);
-
-  document.querySelectorAll('.agregar-btn').forEach((btn, i) => {
-    btn.addEventListener('click', function () {
-      const producto = btn.closest('.producto');
-      const nombre = producto.querySelector('.descripcion').textContent;
-      const precioTexto = producto.querySelector('.precio').textContent.replace('$', '').replace('.', '');
-      agregarAlCarrito(nombre, parseInt(precioTexto), btn);
-    });
-  });
 
   document.getElementById('buscador').addEventListener('keyup', filtrarProductos);
 
