@@ -263,6 +263,56 @@ def _get_db_connection():
     )
 
 
+def _normalize_phone(raw_phone) -> str | None:
+    digits = "".join(ch for ch in str(raw_phone or "") if ch.isdigit()).lstrip("0")
+    if len(digits) == 10 and digits.startswith("3"):
+        return f"57{digits}"
+    if len(digits) == 12 and digits.startswith("57") and digits[2] == "3":
+        return digits
+    return digits or None
+
+
+def _query_registered_clients() -> list[dict]:
+    conn = _get_db_connection()
+    cursor = conn.cursor()
+    clients: dict[str, dict] = {}
+    try:
+        cursor.execute("SHOW COLUMNS FROM clientes")
+        columns = {str(row[0]) for row in cursor.fetchall()}
+        has_flag = "enviar_mensaje_semanal" in columns
+        has_message = "mensaje_semanal" in columns
+
+        fields = ["nombre", "telefono"]
+        conditions = ["TRIM(COALESCE(telefono, '')) <> ''"]
+        if has_flag:
+            fields.append("enviar_mensaje_semanal")
+            conditions.append("COALESCE(enviar_mensaje_semanal, 1) = 1")
+        if has_message:
+            fields.append("mensaje_semanal")
+
+        query = f"SELECT {', '.join(fields)} FROM clientes WHERE {' AND '.join(conditions)}"
+        cursor.execute(query)
+        for row in cursor.fetchall():
+            clean_name = " ".join(str(row[0] or "").split())
+            raw_phone = row[1]
+            message = ""
+            if has_message:
+                message_index = 2 + (1 if has_flag else 0)
+                message = str(row[message_index] or "").strip()
+            for chunk in str(raw_phone or "").split("-"):
+                normalized = _normalize_phone(chunk)
+                if normalized and normalized not in clients:
+                    clients[normalized] = {
+                        "phone": normalized,
+                        "name": clean_name,
+                        "mensaje": message or None,
+                    }
+    finally:
+        cursor.close()
+        conn.close()
+    return [clients[phone] for phone in sorted(clients)]
+
+
 def _query_sales_rows(report_date: dt.date, point_sale: str) -> list[dict]:
     start_dt = dt.datetime.combine(report_date, dt.time.min)
     end_dt = dt.datetime.combine(report_date, dt.time.max.replace(microsecond=0))
@@ -815,6 +865,16 @@ def health():
             "logo_path": DEFAULT_LOGO_PATH,
         }
     )
+
+
+@app.get("/clientes-telefonos")
+def clientes_telefonos():
+    try:
+        clients = _query_registered_clients()
+    except Exception as exc:  # noqa: BLE001
+        return jsonify({"status": "error", "message": str(exc)}), 500
+    phones = [client["phone"] for client in clients]
+    return jsonify({"status": "ok", "count": len(phones), "phones": phones, "contacts": clients})
 
 
 @app.post("/generate")

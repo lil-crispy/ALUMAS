@@ -91,6 +91,29 @@
       }
     },
     {
+      "id": "read-clientes",
+      "name": "Leer clientes registrados",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        760,
+        640
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://status_generator:8000/clientes-telefonos",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": false,
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    },
+    {
       "id": "merge-runtime",
       "name": "Combinar runtime",
       "type": "n8n-nodes-base.merge",
@@ -102,7 +125,7 @@
       "parameters": {
         "mode": "combine",
         "combineBy": "combineByPosition",
-        "numberInputs": 2,
+        "numberInputs": 3,
         "options": {}
       }
     },
@@ -118,7 +141,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const source = $input.first().json;\nconst data = source.contactsData || {};\nconst token = String(source.tokenText || '').trim();\nconst timezone = 'America/Bogota';\n\nconst weekdayMap = {\n  monday: 'lunes',\n  tuesday: 'martes',\n  wednesday: 'miércoles',\n  thursday: 'jueves',\n  friday: 'viernes',\n  saturday: 'sábado',\n  sunday: 'domingo',\n};\n\nconst aliases = {\n  miercoles: 'miércoles',\n  sabado: 'sábado',\n};\n\nfunction normalizeDay(value) {\n  const lowered = String(value || '').trim().toLowerCase();\n  return aliases[lowered] || lowered;\n}\n\nfunction normalizePhone(rawPhone) {\n  let digits = String(rawPhone || '').replace(/\\D/g, '');\n  digits = digits.replace(/^0+/, '');\n  if (digits.length === 10 && digits.startsWith('3')) {\n    digits = `57${digits}`;\n  }\n  if (digits.length === 12 && digits.startsWith('57') && digits[2] === '3') {\n    return digits;\n  }\n  return digits || null;\n}\n\nfunction weekBucket(dayOfMonth) {\n  if (dayOfMonth >= 1 && dayOfMonth <= 8) return 1;\n  if (dayOfMonth >= 9 && dayOfMonth <= 16) return 2;\n  if (dayOfMonth >= 17 && dayOfMonth <= 24) return 3;\n  return 4;\n}\n\nfunction nowInTimezone(tz) {\n  const parts = new Intl.DateTimeFormat('en-CA', {\n    timeZone: tz,\n    year: 'numeric',\n    month: '2-digit',\n    day: '2-digit',\n    hour: '2-digit',\n    minute: '2-digit',\n    second: '2-digit',\n    hour12: false,\n    weekday: 'long',\n  }).formatToParts(new Date());\n  const byType = Object.fromEntries(parts.map((part) => [part.type, part.value]));\n  return {\n    isoLocal: `${byType.year}-${byType.month}-${byType.day}T${byType.hour}:${byType.minute}:${byType.second}`,\n    weekday: weekdayMap[(byType.weekday || '').toLowerCase()] || byType.weekday,\n    dayOfMonth: Number(byType.day),\n  };\n}\n\nfunction composeMessage(baseMessage, promotion) {\n  const cleanBase = String(baseMessage || '').trim();\n  const cleanPromotion = String(promotion || '').trim();\n  if (!cleanPromotion) return cleanBase;\n  if (!cleanBase) return cleanPromotion;\n  return `${cleanBase}\\n\\n${cleanPromotion}`;\n}\n\nconst now = nowInTimezone(timezone);\nconst selectedDay = normalizeDay(now.weekday);\nconst selectedWeekBucket = weekBucket(now.dayOfMonth);\nconst promociones = data.promociones_por_semana || {};\nconst promotion = promociones[String(selectedWeekBucket)] || promociones[selectedWeekBucket] || '';\nconst contacts = Array.isArray(data.mensajes_por_dia?.[selectedDay]) ? data.mensajes_por_dia[selectedDay] : [];\n\nif (!token) {\n  return [{ json: { should_send: false, status: 'missing_token', system_day: now.weekday, selected_day: selectedDay, contact_count: contacts.length, generated_at: now.isoLocal } }];\n}\n\nconst sanitizedContacts = contacts\n  .filter((item) => Array.isArray(item) && item.length >= 2)\n  .map((item) => ({\n    number: normalizePhone(item[0]),\n    text: composeMessage(item[1], promotion),\n  }))\n  .filter((item) => item.number && item.text);\n\nif (!sanitizedContacts.length) {\n  return [{ json: { should_send: false, status: 'no_contacts_for_today', system_day: now.weekday, selected_day: selectedDay, day_matches_system: selectedDay === now.weekday, selected_week_bucket: selectedWeekBucket, promotion, contact_count: 0, generated_at: now.isoLocal } }];\n}\n\nreturn sanitizedContacts.map((contact, index) => ({\n  json: {\n    should_send: true,\n    status: 'ready_to_send',\n    generated_at: now.isoLocal,\n    system_day: now.weekday,\n    selected_day: selectedDay,\n    day_matches_system: selectedDay === now.weekday,\n    selected_week_bucket: selectedWeekBucket,\n    promotion,\n    contact_count: sanitizedContacts.length,\n    contact_index: index + 1,\n    number: contact.number,\n    text: contact.text,\n    evolution_api_key: token,\n  }\n}));"
+        "jsCode": "const source = $input.first().json;\nconst data = source.contactsData || {};\nconst token = String(source.tokenText || '').trim();\n\n// Clientes registrados en la BD del backend (se leen en vivo en cada ejecucion).\n// Al registrar un cliente nuevo, queda incluido automaticamente sin tocar nada manual.\nconst registeredContacts = Array.isArray(source.contacts) && source.contacts.length\n  ? source.contacts\n  : (Array.isArray(source.phones) ? source.phones.map((value) => ({ phone: String(value || '').trim(), name: '' })) : []);\n\nconst timezone = 'America/Bogota';\nconst WEEKDAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes'];\n\nconst weekdayMap = {\n  monday: 'lunes',\n  tuesday: 'martes',\n  wednesday: 'miércoles',\n  thursday: 'jueves',\n  friday: 'viernes',\n  saturday: 'sábado',\n  sunday: 'domingo',\n};\n\nconst aliases = {\n  miercoles: 'miércoles',\n  sabado: 'sábado',\n};\n\nfunction normalizeDay(value) {\n  const lowered = String(value || '').trim().toLowerCase();\n  return aliases[lowered] || lowered;\n}\n\nfunction normalizePhone(rawPhone) {\n  let digits = String(rawPhone || '').replace(/\\D/g, '');\n  digits = digits.replace(/^0+/, '');\n  if (digits.length === 10 && digits.startsWith('3')) {\n    digits = `57${digits}`;\n  }\n  if (digits.length === 12 && digits.startsWith('57') && digits[2] === '3') {\n    return digits;\n  }\n  return digits || null;\n}\n\nfunction weekBucket(dayOfMonth) {\n  if (dayOfMonth >= 1 && dayOfMonth <= 8) return 1;\n  if (dayOfMonth >= 9 && dayOfMonth <= 16) return 2;\n  if (dayOfMonth >= 17 && dayOfMonth <= 24) return 3;\n  return 4;\n}\n\nfunction nowInTimezone(tz) {\n  const parts = new Intl.DateTimeFormat('en-CA', {\n    timeZone: tz,\n    year: 'numeric',\n    month: '2-digit',\n    day: '2-digit',\n    hour: '2-digit',\n    minute: '2-digit',\n    second: '2-digit',\n    hour12: false,\n    weekday: 'long',\n  }).formatToParts(new Date());\n  const byType = Object.fromEntries(parts.map((part) => [part.type, part.value]));\n  return {\n    isoLocal: `${byType.year}-${byType.month}-${byType.day}T${byType.hour}:${byType.minute}:${byType.second}`,\n    weekday: weekdayMap[(byType.weekday || '').toLowerCase()] || byType.weekday,\n    dayOfMonth: Number(byType.day),\n  };\n}\n\nfunction composeMessage(item, promotion) {\n  const cleanName = String((item && item.name) || '').trim();\n  const custom = String((item && item.mensaje) || '').trim();\n\n  let body;\n  if (custom) {\n    // Mensaje personalizado definido desde el sistema contable. {nombre} se reemplaza por el nombre real.\n    body = custom.replace(/\\{nombre\\}/gi, cleanName);\n  } else {\n    const greeting = cleanName\n      ? `Buenos dias ${cleanName} , le escribe cristian de Alumas queria preguntarle si necesita mercancia para esta semana`\n      : `Buenos dias , le escribe cristian de Alumas queria preguntarle si necesita mercancia para esta semana`;\n    body = `${greeting}\\n\\nQuedo atento tengo buenos precios en Aluminio y Ferreteria en General\\n\\ncualquier cosa puede ver nuestro catalogo en este link https://ferredistribucionesalumas.com/distribucion.html\\n\\nBendiciones`;\n  }\n\n  const cleanPromotion = String(promotion || '').trim();\n  return cleanPromotion ? `${body}\\n\\n${cleanPromotion}` : body;\n}\n\nconst now = nowInTimezone(timezone);\nconst selectedDay = normalizeDay(now.weekday);\nconst todayIndex = WEEKDAYS.indexOf(selectedDay);\nconst selectedWeekBucket = weekBucket(now.dayOfMonth);\nconst promociones = data.promociones_por_semana || {};\nconst promotion = promociones[String(selectedWeekBucket)] || promociones[selectedWeekBucket] || '';\n\n// Normalizar + deduplicar por telefono.\nconst seenPhones = new Set();\nconst normalizedContacts = registeredContacts\n  .map((item) => ({\n    number: normalizePhone(item && item.phone),\n    name: String((item && item.name) || '').trim(),\n    mensaje: String((item && item.mensaje) || '').trim(),\n  }))\n  .filter((item) => item.number && !seenPhones.has(item.number) && seenPhones.add(item.number));\n\n// Distribucion equitativa en lunes-viernes: orden estable por telefono, luego indice % 5.\nconst sortedContacts = [...normalizedContacts].sort((a, b) => a.number.localeCompare(b.number));\nconst assignments = sortedContacts.map((item, index) => ({ ...item, day_index: index % WEEKDAYS.length }));\n\nconst distribution = WEEKDAYS.map((day, index) => ({\n  day,\n  count: assignments.filter((item) => item.day_index === index).length,\n}));\n\nif (!token) {\n  return [{ json: {\n    should_send: false,\n    status: 'missing_token',\n    system_day: now.weekday,\n    selected_day: selectedDay,\n    registered_count: assignments.length,\n    distribution,\n    generated_at: now.isoLocal,\n  } }];\n}\n\nif (todayIndex === -1) {\n  return [{ json: {\n    should_send: false,\n    status: 'no_weekend',\n    system_day: now.weekday,\n    selected_day: selectedDay,\n    registered_count: assignments.length,\n    distribution,\n    generated_at: now.isoLocal,\n  } }];\n}\n\nconst todayContacts = assignments\n  .filter((item) => item.day_index === todayIndex)\n  .map((item) => ({ number: item.number, text: composeMessage(item, promotion) }))\n  .filter((item) => item.number && item.text);\n\nif (!todayContacts.length) {\n  return [{ json: {\n    should_send: false,\n    status: 'no_contacts_for_today',\n    system_day: now.weekday,\n    selected_day: selectedDay,\n    selected_week_bucket: selectedWeekBucket,\n    promotion,\n    registered_count: assignments.length,\n    distribution,\n    contact_count: 0,\n    generated_at: now.isoLocal,\n  } }];\n}\n\nreturn todayContacts.map((contact, index) => ({\n  json: {\n    should_send: true,\n    status: 'ready_to_send',\n    generated_at: now.isoLocal,\n    system_day: now.weekday,\n    selected_day: selectedDay,\n    selected_week_bucket: selectedWeekBucket,\n    promotion,\n    registered_count: assignments.length,\n    distribution,\n    contact_count: todayContacts.length,\n    contact_index: index + 1,\n    number: contact.number,\n    text: contact.text,\n    evolution_api_key: token,\n  },\n}));"
       }
     },
     {
@@ -235,6 +258,22 @@
             "node": "Leer token Evolution",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Leer clientes registrados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer clientes registrados": {
+      "main": [
+        [
+          {
+            "node": "Combinar runtime",
+            "type": "main",
+            "index": 2
           }
         ]
       ]
