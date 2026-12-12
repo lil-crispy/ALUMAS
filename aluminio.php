@@ -165,8 +165,6 @@ if (($_GET['accion'] ?? '') === 'cliente-nit') {
     <span>Carrito</span>
     <button type="button" class="cerrar-carrito" id="btn-cerrar-carrito" aria-label="Cerrar carrito">&times;</button>
   </div>
-  <div id="carrito-items"></div>
-  <div class="carrito-total" id="total">Total: $0</div>
 
   <div class="carrito-nit">
     <div class="carrito-nit-titulo">
@@ -183,6 +181,9 @@ if (($_GET['accion'] ?? '') === 'cliente-nit') {
     </div>
     <div id="nit-estado" class="nit-estado" role="status" aria-live="polite"></div>
   </div>
+
+  <div id="carrito-items"></div>
+  <div class="carrito-total" id="total">Total: $0</div>
 
   <button class="btn-comprar" onclick="finalizarCompra()">Finalizar Compra</button>
 </div>

@@ -389,7 +389,7 @@ header.topbar {
 
 /* ---------- Consulta NIT / precios mayoristas ---------- */
 .carrito-nit {
-  margin-top: 1rem;
+  margin: 0 0 1rem;
   padding: 1rem;
   border: 1.5px solid var(--brand-light);
   border-radius: var(--radius);
