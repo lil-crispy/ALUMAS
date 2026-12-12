@@ -1,13 +1,14 @@
 <?php
-// Endpoint AJAX: consulta de cliente por NIT para aplicar precios mayoristas.
+// Endpoint AJAX: consulta de cliente por NIT o numero de celular para aplicar precios mayoristas.
 if (($_GET['accion'] ?? '') === 'cliente-nit') {
     header('Content-Type: application/json; charset=utf-8');
     require_once 'db.php';
 
-    $nit = preg_replace('/\D+/', '', (string) ($_GET['nit'] ?? ''));
+    // El valor ingresado puede ser un NIT o un numero de celular.
+    $documento = preg_replace('/\D+/', '', (string) ($_GET['nit'] ?? ''));
 
-    if (strlen($nit) < 5) {
-        echo json_encode(['ok' => false, 'mensaje' => 'Ingrese un NIT o documento válido (mínimo 5 dígitos).']);
+    if (strlen($documento) < 5) {
+        echo json_encode(['ok' => false, 'mensaje' => 'Ingrese un NIT o numero de celular valido (minimo 5 digitos).']);
         exit;
     }
 
@@ -15,9 +16,10 @@ if (($_GET['accion'] ?? '') === 'cliente-nit') {
         $sql = "SELECT nombre, nit_cc, telefono, direccion, tipo_cliente
                 FROM clientes
                 WHERE REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(nit_cc, ''), '.', ''), '-', ''), ' ', ''), ',', '') = ?
+                   OR REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(telefono, ''), '.', ''), '-', ''), ' ', ''), ',', '') = ?
                 LIMIT 1";
         $stmt = $pdo->prepare($sql);
-        $stmt->execute([$nit]);
+        $stmt->execute([$documento, $documento]);
         $cliente = $stmt->fetch();
 
         if (!$cliente) {
@@ -167,9 +169,9 @@ if (($_GET['accion'] ?? '') === 'cliente-nit') {
   <div class="carrito-total" id="total">Total: $0</div>
 
   <div class="carrito-nit">
-    <label for="nit-cliente">NIT o documento (opcional)</label>
+    <label for="nit-cliente">NIT o número de celular (opcional)</label>
     <div class="carrito-nit-row">
-      <input type="text" id="nit-cliente" placeholder="Ej: 900123456" inputmode="numeric" autocomplete="off">
+      <input type="text" id="nit-cliente" placeholder="Ej: 900123456 o 3197245235" inputmode="numeric" autocomplete="off">
       <button type="button" id="btn-consultar-nit">Consultar</button>
     </div>
     <div id="nit-estado" class="nit-estado"></div>
@@ -325,7 +327,7 @@ if (($_GET['accion'] ?? '') === 'cliente-nit') {
     if (nit.length < 5) {
       modoMayorista = false;
       clienteMayorista = null;
-      estado.textContent = 'Ingresa un NIT válido para consultar precios mayoristas.';
+      estado.textContent = 'Ingresa un NIT o número de celular válido para consultar precios mayoristas.';
       estado.className = 'nit-estado nit-error';
       mostrarCarrito();
       return;
