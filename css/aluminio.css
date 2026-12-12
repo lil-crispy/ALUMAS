@@ -84,6 +84,36 @@ header.topbar {
   text-overflow: ellipsis;
 }
 
+/* ---------- Aviso del catálogo ---------- */
+.aviso-catalogo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .6rem;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: .6rem 1.25rem .9rem;
+  text-align: center;
+}
+
+.aviso-catalogo .aviso-icono {
+  font-size: 1.05rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.aviso-catalogo p {
+  margin: 0;
+  font-size: .88rem;
+  line-height: 1.4;
+  color: #dbe7ff;
+  max-width: 900px;
+}
+
+.aviso-catalogo strong {
+  color: #fff;
+}
+
 /* ---------- Botón carrito ---------- */
 .abrir-carrito {
   display: inline-flex;
@@ -729,6 +759,15 @@ header.topbar {
 
   .abrir-carrito {
     padding: .55rem .75rem;
+  }
+
+  .aviso-catalogo {
+    gap: .4rem;
+    padding: .5rem .75rem .75rem;
+  }
+
+  .aviso-catalogo p {
+    font-size: .78rem;
   }
 }
 

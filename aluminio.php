@@ -71,6 +71,10 @@ if (($_GET['accion'] ?? '') === 'cliente-nit') {
     </div>
     <button class="abrir-carrito" id="btn-carrito">🛒 <span class="carrito-label">Ver Carrito</span></button>
   </div>
+  <div class="aviso-catalogo">
+    <span class="aviso-icono" aria-hidden="true">🔎</span>
+    <p>Todo lo que ves en este catálogo es <strong>lo que tenemos disponible</strong>. Busca cualquier producto con el buscador: <strong>si aparece, es porque lo tenemos</strong>.</p>
+  </div>
 </header>
 
 <div class="buscar">
