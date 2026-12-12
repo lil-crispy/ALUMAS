@@ -228,7 +228,8 @@ if (($_GET['accion'] ?? '') === 'cliente-nit') {
     const cantidadInput = productoDiv.querySelector('input[type="number"]');
     let cantidad = parseInt(cantidadInput.value) || 1;
     if (cantidad < 1) cantidad = 1;
-    const imgSrc = productoDiv.querySelector('img').src;
+    const imgEl = productoDiv.querySelector('img');
+    const imgSrc = imgEl.src;
     const nombre = productoDiv.getAttribute('data-nombre') || productoDiv.querySelector('.descripcion').textContent;
     const precioFinal = parseFloat(productoDiv.getAttribute('data-precio-final')) || 0;
     const precioMayorista = parseFloat(productoDiv.getAttribute('data-precio-mayorista')) || 0;
@@ -251,6 +252,44 @@ if (($_GET['accion'] ?? '') === 'cliente-nit') {
     // Por defecto se agrega con el precio final (aun no se sabe si es ferreteria).
     carrito.push({ nombre, precio_final: precioFinal, precio_mayorista: precioMayorista, cantidad, imgSrc });
     mostrarCarrito();
+    animarVueloCarrito(imgEl);
+  }
+
+  // Anima la imagen del producto "volando" hacia el boton del carrito.
+  function animarVueloCarrito(imgEl) {
+    const botonCarrito = document.getElementById('btn-carrito');
+    if (!imgEl || !botonCarrito) return;
+
+    const origen = imgEl.getBoundingClientRect();
+    const destino = botonCarrito.getBoundingClientRect();
+
+    const clon = imgEl.cloneNode(true);
+    clon.className = 'vuelo-carrito';
+    clon.style.top = origen.top + 'px';
+    clon.style.left = origen.left + 'px';
+    clon.style.width = origen.width + 'px';
+    clon.style.height = origen.height + 'px';
+    document.body.appendChild(clon);
+
+    const deltaX = (destino.left + destino.width / 2) - (origen.left + origen.width / 2);
+    const deltaY = (destino.top + destino.height / 2) - (origen.top + origen.height / 2);
+
+    requestAnimationFrame(() => {
+      clon.style.transform = `translate(${deltaX}px, ${deltaY}px) scale(.1) rotate(8deg)`;
+      clon.style.opacity = '0.15';
+    });
+
+    let finalizado = false;
+    const finalizar = () => {
+      if (finalizado) return;
+      finalizado = true;
+      clon.remove();
+      botonCarrito.classList.add('carrito-bump');
+      setTimeout(() => botonCarrito.classList.remove('carrito-bump'), 450);
+    };
+
+    clon.addEventListener('transitionend', finalizar, { once: true });
+    setTimeout(finalizar, 1000);
   }
 
   function eliminarDelCarrito(index) {

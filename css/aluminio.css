@@ -44,7 +44,7 @@ header.topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: .75rem;
 }
 
 .brand {
@@ -100,11 +100,39 @@ header.topbar {
   box-shadow: var(--shadow-sm);
   transition: transform .15s ease, box-shadow .15s ease;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .abrir-carrito:hover {
   transform: translateY(-1px);
   box-shadow: var(--shadow-md);
+}
+
+.abrir-carrito:active {
+  transform: scale(.95);
+}
+
+.abrir-carrito.carrito-bump {
+  animation: carrito-bump .45s ease;
+}
+
+@keyframes carrito-bump {
+  0%   { transform: scale(1); }
+  35%  { transform: scale(1.18); }
+  65%  { transform: scale(.94); }
+  100% { transform: scale(1); }
+}
+
+/* Imagen que "vuela" desde el producto hacia el boton del carrito */
+.vuelo-carrito {
+  position: fixed;
+  z-index: 5000;
+  border-radius: 12px;
+  object-fit: cover;
+  pointer-events: none;
+  box-shadow: 0 12px 30px rgba(16, 24, 40, .28);
+  will-change: transform, opacity;
+  transition: transform .8s cubic-bezier(.5, -0.4, .9, .6), opacity .8s ease-in;
 }
 
 /* ---------- Buscador ---------- */
@@ -265,6 +293,10 @@ header.topbar {
 .acciones button:hover {
   background: var(--accent-dark);
   transform: translateY(-1px);
+}
+
+.acciones button:active {
+  transform: scale(.96);
 }
 
 /* ---------- Carrito lateral ---------- */
@@ -583,7 +615,8 @@ header.topbar {
   }
 
   .abrir-carrito {
-    padding: .6rem .8rem;
+    padding: .6rem .85rem;
+    font-size: 1.2rem;
   }
 
   .catalogo {
@@ -635,6 +668,35 @@ header.topbar {
 
   .carrito-nit-row button {
     flex: 1 1 100%;
+  }
+}
+
+@media screen and (max-width: 480px) {
+  .topbar-inner {
+    gap: .5rem;
+    padding: .6rem .75rem;
+  }
+
+  .brand {
+    gap: .5rem;
+  }
+
+  .brand-text span {
+    display: none;
+  }
+
+  .brand-text strong {
+    font-size: 1.05rem;
+  }
+
+  .brand-logo {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+  }
+
+  .abrir-carrito {
+    padding: .55rem .75rem;
   }
 }
 
